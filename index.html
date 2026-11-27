@@ -52,25 +52,15 @@ dialog{background:#111;color:#fff;border:1px solid #444;border-radius:4px;paddin
 const $=id=>document.getElementById(id),money=v=>new Intl.NumberFormat('vi-VN').format(v)+'đ';
 const clean=v=>String(v||'').replace(/\\n/g,'\n').replace(/[*_`]/g,'').replace(/\p{Extended_Pictographic}/gu,'').replace(/[\uFE0F\u20E3]/g,'').trim();
 const normalize=v=>clean(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
-// ponytail: one downloadable app is listed alongside the Discord catalog.
-const revoiceStudio = {
-  id: 'revoice-studio',
-  title: 'Revoice Studio',
-  category: 'Phần mềm',
-  group: 'Sáng tạo',
-  description: 'Dịch phụ đề video và lồng tiếng Việt bằng AI.',
-  imageUrl: '/assets/shop-banners/revoice-studio.webp',
-  downloadUrl: 'https://revoice.nixart.io.vn/api/pricing/updates/files/ReVoiceStudioSetup-0.1.2.exe'
-};
 const priority=['google-ai-pro-18-thang','chatgpt-plus-icloud-upi-bh2h','canva-pro-1-nam','claude-pro-inapp-1-thang','capcut-pro-30-ngay','duolingo-super-12m-codes','capcut-pro-7-ngay','capcut-pro-5-6-thang','adobe-trial-7-days-kbh','tripo-3d-pro-3500-credit','youtube-3-thang-link-bhf','portfolio-web-1-nam'];
 const groups=['Tất cả','AI','Sáng tạo','Học tập','Dịch vụ','Giải trí'];let products=[],active='Tất cả',limit=18,selected=null;
-const rank=p=>p===revoiceStudio?-1:priority.includes(p.id)?priority.indexOf(p.id):p.variants?Math.min(...p.variants.map(rank)):100;
+const rank=p=>priority.includes(p.id)?priority.indexOf(p.id):p.variants?Math.min(...p.variants.map(rank)):100;
 function valid(p){return p&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(p.id)&&!p.id.startsWith('preorder-vrts-')&&!/khóa học|đặt trước/i.test(p.category||'')&&typeof p.title==='string'&&Number.isSafeInteger(p.price)&&p.price>=1000&&/^https:\/\/discord\.com\/channels\/\d{17,20}\/\d{17,20}$/.test(p.buyUrl);}
 function wordmark(p){const el=document.createElement('span');el.className='wordmark';el.textContent=p.category;const small=document.createElement('small');small.textContent='NIXART / SẢN PHẨM SỐ';el.append(small);return el;}
 function cover(p) {
   const el = document.createElement('div');
   el.className = 'cover';
-  let url = p === revoiceStudio ? p.imageUrl : '';
+  let url;
   try {
     const candidate = new URL(p.imageUrl);
     if (candidate.protocol === 'https:' && !candidate.username && !candidate.password) {
@@ -88,7 +78,7 @@ function cover(p) {
     img.decoding = 'async';
     img.width = 1536;
     img.height = 1024;
-    if (p === revoiceStudio || ['rlookdev-ani', 'up-huy-hieu-discord'].includes(p.id)) {
+    if (['rlookdev-ani', 'up-huy-hieu-discord'].includes(p.id)) {
       img.style.objectFit = 'contain';
     }
     img.addEventListener('error', () => {
@@ -117,11 +107,6 @@ function groupProducts(items){
  return result;
 }
 function setPrice(container, product) {
-  container.hidden = product === revoiceStudio;
-  if (container.hidden) {
-    container.textContent = '';
-    return;
-  }
   const previous = Number(product.compareAtPrice);
   if (Number.isSafeInteger(previous) && previous > product.price) {
     const oldPrice = document.createElement('del');
@@ -136,13 +121,9 @@ function setPrice(container, product) {
   }
 }
 function showVariant(p) {
-  const installer = p === revoiceStudio;
   setPrice($('detail-price'), p);
   $('detail-description').textContent = clean(p.description) || 'Xem thông tin và điều kiện mua trong bài bán trên Discord.';
-  const action = $('detail-buy');
-  action.href = installer ? p.downloadUrl : p.buyUrl;
-  action.firstChild.nodeValue = installer ? 'Tải cho Windows ' : 'Mua qua Discord ';
-  document.querySelector('.purchase-note').hidden = installer;
+  $('detail-buy').href = p.buyUrl;
   $('detail-cover').replaceChildren(...cover(p).childNodes);
   let preview = $('detail-preview');
   if (!preview) {
@@ -174,14 +155,13 @@ function render() {
     return inGroup && normalize(product.title + ' ' + product.category + ' ' + product.description + ' ' + variants).includes(query);
   });
   const sorting = $('sort').value;
-  result.sort((a, b) => {
-    if (sorting === 'low' || sorting === 'high') {
-      if (a === revoiceStudio || b === revoiceStudio) return Number(a === revoiceStudio) - Number(b === revoiceStudio);
-      return sorting === 'low' ? a.price - b.price : b.price - a.price;
-    }
-    const nameOrder = a.title.localeCompare(b.title, 'vi');
-    return sorting === 'name' ? nameOrder : rank(a) - rank(b) || nameOrder;
-  });
+  result.sort(sorting === 'low'
+    ? (a, b) => a.price - b.price
+    : sorting === 'high'
+      ? (a, b) => b.price - a.price
+      : sorting === 'name'
+        ? (a, b) => a.title.localeCompare(b.title, 'vi')
+        : (a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, 'vi'));
   const fragment = document.createDocumentFragment();
   for (const p of result.slice(0, limit)) {
     const card = document.createElement('button');
@@ -226,19 +206,7 @@ function render() {
 $('detail-variant').addEventListener('change',()=>{const variant=selected?.variants?.find(v=>v.id===$('detail-variant').value);if(variant)showVariant(variant);});
 for(const group of groups){const button=document.createElement('button');button.type='button';button.textContent=group;button.setAttribute('aria-pressed',String(group===active));button.addEventListener('click',()=>{active=group;limit=18;render();});$('filters').append(button);}
 $('search').addEventListener('input',()=>{limit=18;render();});$('sort').addEventListener('change',()=>{limit=18;render();});$('reset').addEventListener('click',()=>{active='Tất cả';$('search').value='';limit=18;render();$('search').focus();});$('load-more').addEventListener('click',()=>{limit+=18;render();});$('close-dialog').addEventListener('click',()=>$('product-dialog').close());$('product-dialog').addEventListener('click',e=>{if(e.target===$('product-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});$('product-dialog').addEventListener('close',()=>{selected=null;const url=new URL(location.href);url.searchParams.delete('product');history.replaceState(null,'',url);});
-function apply(data) {
-  if (!Array.isArray(data.products)) throw Error('Invalid catalog');
-  const offers = data.products.filter(p => valid(p) && p.id !== revoiceStudio.id)
-    .map(p => p.id === 'duolingo-super-12m-codes'
-      ? { ...p, description: clean(p.description).split(/QUYỀN LỢI SUPER:/i)[0].trim() } : p);
-  products = [revoiceStudio, ...groupProducts(offers)];
-  render();
-  const id = new URLSearchParams(location.search).get('product');
-  if (id) {
-    const product = products.find(p => p.id === id || p.variants?.some(v => v.id === id));
-    if (product) openProduct(product, id);
-  }
-}
+function apply(data){if(!Array.isArray(data.products))throw Error('Invalid catalog');products=groupProducts(data.products.filter(valid).map(p=>p.id==='duolingo-super-12m-codes'?{...p,description:clean(p.description).split(/QUYỀN LỢI SUPER:/i)[0].trim()}:p));if(!products.length)throw Error('Empty catalog');render();const id=new URLSearchParams(location.search).get('product');if(id){const product=products.find(p=>p.id===id||p.variants?.some(v=>v.id===id));if(product)openProduct(product,id);}}
 try{apply(JSON.parse($('catalog-data').textContent));}catch(_){$('catalog-notice').hidden=false;$('catalog-notice').textContent='Đang tải danh mục…';}
 fetch('https://opq1k99m2f.apps.bot-hosting.cloud/api/storefront',{signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error('Unavailable');return r.json();}).then(data=>{apply(data);$('catalog-notice').hidden=true;}).catch(()=>{$('catalog-notice').hidden=false;$('catalog-notice').textContent='Đang hiển thị danh mục đã lưu. Xác nhận giá và trạng thái tại bài Discord trước khi mua.';});
 })();
