@@ -30,6 +30,7 @@ const staticFiles = {
   "/learn": "learn.html",
   "/learn/": "learn.html",
   "/learn.html": "learn.html",
+  "/assets/shop-banners/revoice-studio.webp": "assets/shop-banners/revoice-studio.webp",
   "/favicon.svg": "favicon.svg"
 };
 
@@ -61,7 +62,11 @@ function readBody(req) {
 }
 
 function serveStatic(res, file, method) {
-  const contentType = file.endsWith(".svg") ? "image/svg+xml" : "text/html; charset=utf-8";
+  const contentType = {
+    ".svg": "image/svg+xml",
+    ".webp": "image/webp",
+    ".html": "text/html; charset=utf-8"
+  }[path.extname(file)];
   res.writeHead(200, {
     "Content-Type": contentType,
     "Cache-Control": file.endsWith(".html") ? "no-cache" : "public, max-age=86400",
